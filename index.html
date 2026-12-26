@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' https://script.google.com https://script.googleusercontent.com https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com;" />
+  <title>Secure Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #020617;
+      --surface: rgba(15, 23, 42, 0.72);
+      --surface-solid: #0f172a;
+      --surface-elevated: rgba(30, 41, 59, 0.7);
+      --ink: #f8fafc;
+      --ink-muted: #94a3b8;
+      --line: rgba(148, 163, 184, 0.16);
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --status-online: #10b981;
+      --status-away: #f59e0b;
+      --status-offline: #ef4444;
+      --pending-bg: rgba(245, 158, 11, 0.12);
+      --pending-border: rgba(245, 158, 11, 0.45);
+      --pending-ink: #fbbf24;
+      --danger: #f87171;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --radius: 12px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      background:
+        radial-gradient(900px 500px at 10% -10%, rgba(16, 185, 129, 0.14), transparent 60%),
+        radial-gradient(800px 500px at 95% 110%, rgba(56, 189, 248, 0.10), transparent 60%),
+        var(--bg);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior-y: none;
+    }
+
+    .hidden { display: none !important; }
+    .icon { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--line);
+    }
+
+    .logo-lockup { display: flex; align-items: center; gap: 11px; }
+    .logo-mark {
+      width: 36px; height: 36px; border-radius: 11px;
+      background: linear-gradient(135deg, #10b981, #047857);
+      color: #022c22;
+      display: grid; place-items: center; flex-shrink: 0;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.28);
+    }
+    .logo-mark svg { width: 19px; height: 19px; stroke: #ecfdf5; }
+
+    /* Login */
+    .auth-wrap { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+    .auth-card {
+      width: 100%; max-width: 400px;
+      border-radius: 20px; padding: 32px 26px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .brand { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; margin: 0; color: var(--ink); }
+    .auth-sub { margin: 10px 0 22px; color: var(--ink-muted); font-size: 13px; line-height: 1.5; }
+    .field { margin-bottom: 14px; position: relative; }
+    .field label { display: block; font-size: 12px; font-weight: 500; color: var(--ink-muted); margin-bottom: 6px; }
+
+    input, textarea {
+      width: 100%; padding: 10px 13px;
+      border: 1px solid var(--line); border-radius: 10px;
+      background: rgba(2, 6, 23, 0.65); color: var(--ink);
+      font: inherit; font-size: 14px; outline: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+    input::placeholder, textarea::placeholder { color: #64748b; }
+    input:focus, textarea:focus {
+      border-color: var(--accent);
+      background: rgba(2, 6, 23, 0.9);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    }
+
+    .pw-wrap { position: relative; }
+    .pw-wrap input { padding-right: 44px; }
+    .pw-toggle {
+      position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+      width: 32px; height: 32px; padding: 0; background: transparent; color: var(--ink-muted);
+    }
+    .pw-toggle:hover { color: var(--ink); background: var(--surface-elevated); }
+
+    .caps-note { font-size: 11.5px; color: var(--pending-ink); margin-top: 5px; min-height: 16px; }
+
+    .captcha-box {
+      border: 1px solid var(--line); background: rgba(2, 6, 23, 0.48);
+      border-radius: 12px; padding: 12px; margin-bottom: 16px;
+    }
+    .captcha-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+    .captcha-challenge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px; font-weight: 600; letter-spacing: 0.05em;
+      padding: 7px 12px; background: var(--accent-soft); color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; user-select: none;
+    }
+    .hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+    button {
+      font: inherit; font-size: 13px; font-weight: 600;
+      border-radius: 10px; border: 1px solid transparent;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      min-height: 38px;
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    button:active:not(:disabled) { transform: scale(0.975); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-primary {
+      width: 100%; padding: 10px 14px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #022c22;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.22);
+    }
+    .btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #34d399, #10b981); }
+
+    .btn-ghost {
+      background: rgba(30, 41, 59, 0.5); color: var(--ink-muted);
+      border-color: var(--line); padding: 6px 11px; font-size: 12px; min-height: 32px;
+    }
+    .btn-ghost:hover:not(:disabled) { color: var(--ink); background: var(--surface-elevated); }
+    .btn-ghost.muted { color: var(--danger); border-color: rgba(248, 113, 113, 0.4); background: var(--danger-soft); }
+
+    .icon-btn {
+      width: 34px; height: 34px; padding: 0; min-height: 34px;
+      background: transparent; color: var(--ink-muted);
+      border: 1px solid transparent; border-radius: 9px;
+    }
+    .icon-btn:hover { background: var(--surface-elevated); color: var(--ink); border-color: var(--line); }
+    .icon-btn.danger:hover { background: var(--danger-soft); color: var(--danger); border-color: rgba(248, 113, 113, 0.35); }
+
+    .form-status { margin-top: 10px; font-size: 12.5px; min-height: 18px; }
+    .form-status.err { color: var(--danger); }
+    .form-status.ok { color: #34d399; }
+
+    /* Desktop Split Shell */
+    .shell {
+      display: grid; grid-template-columns: 344px 1fr;
+      gap: 14px; padding: 14px;
+      height: 100dvh; overflow: hidden;
+    }
+    .sidebar { border-radius: 18px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+    .sidebar-brand {
+      padding: 15px 16px; border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .sidebar-brand .brand { font-size: 17px; }
+
+    .me-bar {
+      padding: 12px 16px; border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(2, 6, 23, 0.28);
+    }
+    .me-name { font-weight: 600; font-size: 13.5px; line-height: 1.2; }
+    .me-role { font-size: 11.5px; color: var(--ink-muted); margin-top: 3px; display: flex; align-items: center; gap: 6px; }
+
+    /* Presence Dots & Text */
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0;
+    }
+    .status-dot.online {
+      background: var(--status-online);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+    }
+    .status-dot.away {
+      background: var(--status-away);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+    }
+    .status-dot.offline {
+      background: var(--status-offline);
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.22);
+    }
+
+    .avatar-wrap { position: relative; width: 38px; height: 38px; flex-shrink: 0; }
+    .avatar {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: rgba(30, 41, 59, 0.9); border: 1px solid var(--line); color: var(--ink);
+      font-size: 12px; font-weight: 600; display: grid; place-items: center;
+    }
+    .thread-row.active .avatar { background: var(--accent); border-color: var(--accent); color: #022c22; }
+    .thread-row.pending .avatar { background: #f59e0b; border-color: #f59e0b; color: #020617; }
+    .avatar-dot {
+      position: absolute; right: -1px; bottom: -1px;
+      width: 11px; height: 11px; border-radius: 50%;
+      border: 2px solid var(--surface-solid);
+    }
+    .avatar-dot.online { background: var(--status-online); }
+    .avatar-dot.away { background: var(--status-away); }
+    .avatar-dot.offline { background: var(--status-offline); }
+
+    .presence-text.online { color: #6ee7b7; }
+    .presence-text.away { color: #fcd34d; }
+    .presence-text.offline { color: #fca5a5; }
+
+    .create-box { padding: 13px 16px; border-bottom: 1px solid var(--line); }
+    .section-label {
+      font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--ink-muted); margin: 0 0 9px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .create-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .create-row input { padding: 8px 10px; font-size: 13px; }
+    .create-box .btn-primary { padding: 8px 10px; font-size: 13px; min-height: 36px; }
+
+    .search-wrap { padding: 12px 16px 6px; position: relative; }
+    .search-input { padding-left: 36px; font-size: 13px; height: 38px; border-radius: 999px; }
+    .search-ico { position: absolute; left: 28px; top: 23px; color: var(--ink-muted); pointer-events: none; }
+
+    .threads-head { padding: 8px 16px 4px; }
+    .threads { flex: 1; overflow-y: auto; padding: 4px 10px 14px; -webkit-overflow-scrolling: touch; }
+
+    .thread-row {
+      display: flex; align-items: center; gap: 6px; padding: 9px 10px; min-height: 60px;
+      border-radius: 12px; border: 1px solid transparent; margin-bottom: 5px; cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .thread-row:hover { background: rgba(30, 41, 59, 0.55); }
+    .thread-row.active { background: var(--accent-soft); border-color: rgba(16, 185, 129, 0.35); }
+    .thread-row.pending { background: var(--pending-bg); border-color: var(--pending-border); }
+    .thread-row.pending.active { background: var(--accent-soft); border-color: var(--accent); }
+
+    .thread-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; }
+    .thread-text { min-width: 0; flex: 1; }
+    .thread-name { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .thread-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .thread-row.pending .thread-sub { color: var(--pending-ink); font-weight: 500; }
+
+    .badge {
+      background: #f59e0b; color: #020617; font-size: 10.5px; font-weight: 700;
+      min-width: 21px; height: 21px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center;
+    }
+    .thread-actions { display: flex; gap: 2px; flex-shrink: 0; }
+    .empty-list { padding: 18px 12px; font-size: 12.5px; color: var(--ink-muted); line-height: 1.5; }
+
+    /* Conversation Panel */
+    .main { border-radius: 18px; display: flex; flex-direction: column; min-height: 0; position: relative; overflow: hidden; }
+    .conv-header {
+      padding: 14px 20px; border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between; min-height: 64px; gap: 12px;
+      background: rgba(2, 6, 23, 0.35);
+    }
+    .conv-title { font-size: 16.5px; font-weight: 700; letter-spacing: -0.01em; margin: 0; line-height: 1.2; }
+    .conv-meta { font-size: 12px; color: var(--ink-muted); display: flex; align-items: center; gap: 7px; margin-top: 3px; }
+
+    .banner {
+      padding: 9px 20px; font-size: 12.5px; background: var(--danger-soft);
+      color: var(--danger); border-bottom: 1px solid rgba(248, 113, 113, 0.28);
+    }
+
+    .messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 10px; -webkit-overflow-scrolling: touch; }
+    .empty-thread {
+      margin: auto; text-align: center; color: var(--ink-muted); max-width: 280px;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      padding: 24px; border-radius: 16px; border: 1px dashed var(--line);
+    }
+
+    .bubble {
+      max-width: min(76%, 540px); padding: 10px 14px; border-radius: 16px;
+      line-height: 1.48; font-size: 14px; word-break: break-word; animation: popIn 0.16s ease-out;
+    }
+    .bubble.mine {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #022c22; font-weight: 500;
+      border-bottom-right-radius: 4px;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.18);
+    }
+    .bubble.theirs {
+      align-self: flex-start;
+      background: rgba(30, 41, 59, 0.85); color: var(--ink);
+      border: 1px solid var(--line);
+      border-bottom-left-radius: 4px;
+    }
+    .bubble.sending { opacity: 0.68; }
+    .bubble.blink { animation: msgBlink 0.7s ease-in-out 3; outline: 2px solid var(--accent); }
+
+    .meta { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 10.5px; opacity: 0.78; float: right; margin-left: 10px; }
+    .ticks { display: inline-flex; align-items: center; }
+    .ticks.read { color: #064e3b; }
+    .bubble.theirs .ticks.read { color: #34d399; }
+
+    @keyframes popIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes msgBlink { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.99); } }
+
+    .typing-row { display: flex; align-items: center; gap: 8px; padding: 0 20px 10px; font-size: 12px; color: var(--ink-muted); }
+    .typing-pill {
+      display: inline-flex; align-items: center; gap: 4px; padding: 7px 12px;
+      border-radius: 999px; background: rgba(30, 41, 59, 0.85); border: 1px solid var(--line);
+    }
+    .typing-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: bounceDot 1.2s infinite ease-in-out; }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounceDot { 0%, 60%, 100% { transform: translateY(0); opacity: 0.4; } 30% { transform: translateY(-4px); opacity: 1; } }
+
+    .jump-btn {
+      position: absolute; right: 20px; bottom: 86px;
+      background: var(--surface-solid); color: var(--ink); border: 1px solid var(--line);
+      padding: 6px 13px; border-radius: 999px; font-size: 12px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+    }
+
+    .composer {
+      padding: 12px 16px calc(12px + var(--safe-bottom));
+      border-top: 1px solid var(--line); display: flex; align-items: flex-end; gap: 9px;
+      background: rgba(2, 6, 23, 0.4);
+    }
+    .composer textarea {
+      flex: 1; padding: 11px 15px; border-radius: 22px; resize: none;
+      max-height: 112px; min-height: 44px; line-height: 1.35; overflow-y: auto;
+    }
+    .composer .btn-primary { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; flex-shrink: 0; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 20px; z-index: 40; }
+    .modal-card { width: 100%; max-width: 360px; border-radius: 16px; padding: 22px; }
+    .modal-card h3 { margin: 0 0 8px; font-size: 18px; font-weight: 700; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .modal-actions .btn-primary { width: auto; padding: 8px 16px; }
+
+    .back-btn { display: none; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 999px; }
+
+    @media (max-width: 820px) {
+      .shell { grid-template-columns: 1fr; padding: 0; gap: 0; }
+      .main { border-radius: 0; border: 0; }
+      .sidebar {
+        position: fixed; inset: 0; z-index: 30; width: 100%; height: 100dvh;
+        border-radius: 0; border: 0; background: var(--bg);
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .sidebar.drawer-closed { transform: translateX(-100%); pointer-events: none; }
+      .back-btn { display: inline-flex; }
+      .messages { padding: 14px; }
+      .conv-header { padding: 11px 14px; }
+      .composer { padding: 10px 12px calc(10px + var(--safe-bottom)); }
+      .bubble { max-width: 86%; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Login -->
+  <section id="loginBox" class="auth-wrap">
+    <form class="auth-card glass" onsubmit="event.preventDefault(); login();">
+      <div class="logo-lockup">
+        <div class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2l7 4v6c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-4z"/>
+            <rect x="9" y="11" width="6" height="4.5" rx="1"/>
+            <path d="M10.5 11V9.5a1.5 1.5 0 0 1 3 0V11"/>
+          </svg>
+        </div>
+        <h1 class="brand">Secure Chat</h1>
+      </div>
+      <p class="auth-sub">Sign in with the ID and password assigned by your administrator.</p>
+
+      <input type="text" id="hpWebsite" class="hp-field" tabindex="-1" autocomplete="off" />
+
+      <div class="field">
+        <label for="loginId">User ID</label>
+        <input type="text" id="loginId" autocomplete="username" placeholder="Enter your ID" required />
+      </div>
+
+      <div class="field">
+        <label for="loginPass">Password</label>
+        <div class="pw-wrap">
+          <input type="password" id="loginPass" autocomplete="current-password" placeholder="Enter your password" required onkeyup="checkCaps(event)" onkeydown="checkCaps(event)" />
+          <button type="button" class="pw-toggle" title="Show or hide password" onclick="togglePasswordVisibility()">
+            <svg id="pwEye" class="icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <div id="capsNote" class="caps-note"></div>
+      </div>
+
+      <div class="captcha-box">
+        <div class="captcha-top">
+          <label for="captchaInput" style="margin:0;font-size:12px;font-weight:500;color:var(--ink-muted);">CAPTCHA Verification</label>
+          <button type="button" class="btn-ghost" style="padding:3px 9px;font-size:11.5px;min-height:28px;" onclick="generateCaptcha()">Refresh</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:9px;">
+          <span id="captchaQuestion" class="captcha-challenge">0 + 0 = ?</span>
+          <input type="text" id="captchaInput" inputmode="numeric" placeholder="Answer" autocomplete="off" required style="flex:1;padding:8px 11px;font-size:13.5px;" />
+        </div>
+      </div>
+
+      <button id="loginBtn" class="btn-primary" type="submit">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+        Sign in
+      </button>
+      <div id="loginError" class="form-status err"></div>
+    </form>
+  </section>
+
+  <!-- Main App -->
+  <main id="app" class="shell hidden">
+    <aside id="sidebar" class="sidebar glass">
+      <div class="sidebar-brand">
+        <div class="logo-lockup">
+          <div class="logo-mark" style="width:30px;height:30px;" aria-hidden="true">
+            <svg style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2l7 4v6c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-4z"/>
+              <rect x="9" y="11" width="6" height="4.5" rx="1"/>
+              <path d="M10.5 11V9.5a1.5 1.5 0 0 1 3 0V11"/>
+            </svg>
+          </div>
+          <span class="brand">Secure Chat</span>
+        </div>
+        <button id="muteBtn" class="btn-ghost" type="button" title="Toggle notification sound" onclick="toggleMute()">
+          <svg id="muteIcon" class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="muteLabel">On</span>
+        </button>
+      </div>
+
+      <div class="me-bar">
+        <div>
+          <div id="currentUserLabel" class="me-name"></div>
+          <div id="currentRoleLabel" class="me-role">
+            <span id="myStatusDot" class="status-dot online" aria-hidden="true"></span>
+            <span id="roleText"></span>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-ghost" type="button" title="Lock session now" onclick="lockSession()">Lock</button>
+          <button class="btn-ghost" type="button" onclick="logout()">Sign out</button>
+        </div>
+      </div>
+
+      <div id="adminPanel" class="create-box hidden">
+        <p class="section-label">Create user</p>
+        <div class="create-row">
+          <input type="text" id="newUserId" placeholder="User ID" />
+          <input type="text" id="newUserPass" placeholder="Password" />
+        </div>
+        <button id="createUserBtn" class="btn-primary" type="button" onclick="createUser()">
+          <svg class="icon" style="width:15px;height:15px;" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+          Add account
+        </button>
+        <div id="createMsg" class="form-status"></div>
+      </div>
+
+      <div id="searchWrap" class="search-wrap hidden">
+        <svg class="icon search-ico" style="width:14px;height:14px;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="userSearch" class="search-input" type="search" placeholder="Search users..." oninput="renderUsers()" />
+      </div>
+
+      <div class="threads-head">
+        <p class="section-label" style="margin:0;">
+          <span>Conversations</span>
+          <span id="pendingSummary" style="color:var(--pending-ink);"></span>
+        </p>
+      </div>
+      <div id="userList" class="threads"></div>
+    </aside>
+
+    <section class="main glass">
+      <header class="conv-header">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <button class="icon-btn back-btn" type="button" title="Back to conversations" onclick="openDrawer()">
+            <svg class="icon" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <div style="min-width:0;">
+            <h2 id="chatHeader" class="conv-title">Select a conversation</h2>
+            <div id="chatStatus" class="conv-meta"></div>
+          </div>
+        </div>
+        <button class="icon-btn" type="button" title="Refresh messages" onclick="loadMessages()">
+          <svg class="icon" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+      </header>
+
+      <div id="apiBanner" class="banner hidden"></div>
+      <div id="messages" class="messages" onscroll="handleScroll()"></div>
+
+      <div id="typingRow" class="typing-row hidden">
+        <span class="typing-pill" aria-label="Typing">
+          <span class="typing-dot"></span>
+          <span class="typing-dot"></span>
+          <span class="typing-dot"></span>
+        </span>
+        <span id="typingLabel">Typing…</span>
+      </div>
+
+      <button id="jumpBtn" class="jump-btn hidden" type="button" onclick="scrollToBottom()">
+        <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+        Latest
+      </button>
+
+      <form class="composer" onsubmit="event.preventDefault(); sendMessage();">
+        <textarea
+          id="msgInput"
+          rows="1"
+          placeholder="Type a message..."
+          oninput="autoGrowInput(); onDraftInput();"
+          onkeydown="handleComposerKey(event)"
+        ></textarea>
+        <button id="sendBtn" class="btn-primary" type="submit" title="Send">
+          <svg class="icon" style="width:17px;height:17px;" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Password Modal -->
+  <div id="pwModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <form class="modal-card glass" onsubmit="event.preventDefault(); submitPasswordChange();">
+      <h3>Change password</h3>
+      <p id="pwModalSub" class="auth-sub" style="margin:0 0 14px;"></p>
+      <div class="field">
+        <label for="pwModalInput">New password</label>
+        <input type="text" id="pwModalInput" required />
+      </div>
+      <div id="pwModalErr" class="form-status err"></div>
+      <div class="modal-actions">
+        <button class="btn-ghost" type="button" onclick="closePwModal()">Cancel</button>
+        <button class="btn-primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycby3V0SokE5NItmlhAVR_XXnCsRwqL3LB-Pwj6eJthKhmvafJ7sQEPKR94gaSvTMqGiv/exec';
+    const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
+    const MAX_ATTEMPTS = 5;
+    const LOCKOUT_MS = 60 * 1000;
+
+    const ACTIVE_WINDOW_MS = 2 * 60 * 1000;       // < 2m = Green (Active)
+    const OFFLINE_WINDOW_MS = 24 * 60 * 60 * 1000; // > 24h = Red (Inactive)
+
+    const state = {
+      userId: '', password: '', role: '', adminId: '', activeChatWith: '', pwTargetUser: '',
+      captchaAnswer: 0, usersCache: [], pendingMessages: [],
+      adminPresence: { lastSeen: '', isTyping: false },
+      muted: localStorage.getItem('sc_muted') === '1',
+      seenByUser: JSON.parse(sessionStorage.getItem('sc_seen') || '{}'),
+      lastPendingByUser: {}, busyUsers: false, busyMessages: false,
+      typingTimer: null, lastTypingSent: 0, lastHeartbeatSent: 0,
+      idleTimer: null, pollTimer: null, presenceTickTimer: null
+    };
+
+    let lastServerMessages = [];
+    const seenMsgKeys = new Set();
+    const blinkingKeys = new Set();
+    let lastMarkedReadChat = '';
+    let lastMarkedReadCount = 0;
+
+    const initials = (name) => String(name || '?').trim().slice(0, 2).toUpperCase();
+    const escapeHtml = (str) => String(str).replace(/[&<>"']/g, (m) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+
+    function formatElapsed(ms) {
+      const sec = Math.max(1, Math.floor(ms / 1000));
+      if (sec < 60) return `${sec}s ago`;
+      const min = Math.floor(sec / 60);
+      if (min < 60) return `${min}m ago`;
+      const hr = Math.floor(min / 60);
+      if (hr < 24) return `${hr}h ago`;
+      const day = Math.floor(hr / 24);
+      return `${day}d ago`;
+    }
+
+    function getPresenceInfo(lastSeenIso) {
+      if (!lastSeenIso) {
+        return { level: 'offline', label: 'Offline · 24h+', short: 'Inactive > 24h', title: 'No recent activity' };
+      }
+      const ts = new Date(lastSeenIso).getTime();
+      if (Number.isNaN(ts)) {
+        return { level: 'offline', label: 'Offline', short: 'Offline', title: 'Unknown activity' };
+      }
+      const diff = Date.now() - ts;
+      const exact = new Date(ts).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+      if (diff <= ACTIVE_WINDOW_MS) {
+        return { level: 'online', label: 'Active now', short: 'Active', title: `Active · ${exact}` };
+      }
+      if (diff <= OFFLINE_WINDOW_MS) {
+        const ago = formatElapsed(diff);
+        return { level: 'away', label: `Away · ${ago}`, short: `Away ${ago}`, title: `Away since ${exact}` };
+      }
+      const ago = formatElapsed(diff);
+      return { level: 'offline', label: `Offline · ${ago}`, short: `Offline ${ago}`, title: `Last seen ${exact}` };
+    }
+
+    function updateHeaderPresence() {
+      const statusEl = document.getElementById('chatStatus');
+      if (!state.activeChatWith) return;
+
+      let lastSeen = '';
+      if (state.role === 'admin') {
+        const u = state.usersCache.find((x) => x.id === state.activeChatWith);
+        lastSeen = u?.lastSeen || u?.lastActive || u?.lastTime || '';
+      } else {
+        lastSeen = state.adminPresence.lastSeen || '';
+      }
+
+      const p = getPresenceInfo(lastSeen);
+      statusEl.innerHTML = `
+        <span class="status-dot ${p.level}" title="${escapeHtml(p.title)}"></span>
+        <span class="presence-text ${p.level}" title="${escapeHtml(p.title)}">${escapeHtml(p.label)}</span>
+        <span style="color:var(--ink-muted);">· Private thread</span>
+      `;
+    }
+
+    function openDrawer() { document.getElementById('sidebar').classList.remove('drawer-closed'); }
+    function closeDrawer() { if (window.innerWidth <= 820) document.getElementById('sidebar').classList.add('drawer-closed'); }
+
+    function autoGrowInput() {
+      const el = document.getElementById('msgInput');
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 112) + 'px';
+    }
+
+    function handleComposerKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 820) {
+        e.preventDefault();
+        sendMessage();
+      }
+    }
+
+    function generateCaptcha() {
+      const a = Math.floor(Math.random() * 8) + 3;
+      const b = Math.floor(Math.random() * 6) + 1;
+      const useSub = Math.random() > 0.6;
+      state.captchaAnswer = useSub ? (a - b) : (a + b);
+      document.getElementById('captchaQuestion').textContent = `${a} ${useSub ? '-' : '+'} ${b} = ?`;
+      const inEl = document.getElementById('captchaInput');
+      inEl.value = '';
+      inEl.setCustomValidity('');
+    }
+
+    function togglePasswordVisibility() {
+      const input = document.getElementById('loginPass');
+      const eye = document.getElementById('pwEye');
+      const isPw = input.type === 'password';
+      input.type = isPw ? 'text' : 'password';
+      eye.innerHTML = isPw
+        ? '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>'
+        : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+    }
+
+    function checkCaps(e) {
+      document.getElementById('capsNote').textContent =
+        e.getModifierState && e.getModifierState('CapsLock') ? 'Caps Lock is on.' : '';
+    }
+
+    function getLockState(id) {
+      try { return JSON.parse(sessionStorage.getItem(`sc_lock_${id || 'anon'}`) || '{"fails":0,"until":0}'); }
+      catch (_) { return { fails: 0, until: 0 }; }
+    }
+    function recordFail(id) {
+      const cur = getLockState(id);
+      const fails = cur.fails + 1;
+      const until = fails >= MAX_ATTEMPTS ? Date.now() + LOCKOUT_MS : cur.until;
+      sessionStorage.setItem(`sc_lock_${id || 'anon'}`, JSON.stringify({ fails, until }));
+    }
+    function clearLock(id) { sessionStorage.removeItem(`sc_lock_${id || 'anon'}`); }
+
+    function resetIdleTimer() {
+      if (!state.userId) return;
+      document.getElementById('myStatusDot').className = 'status-dot online';
+      clearTimeout(state.idleTimer);
+      state.idleTimer = setTimeout(() => lockSession(), IDLE_TIMEOUT_MS);
+      sendHeartbeat(false);
+    }
+    ['pointerdown', 'keydown', 'scroll'].forEach((ev) => document.addEventListener(ev, resetIdleTimer, { passive: true }));
+
+    function lockSession() {
+      clearInterval(state.pollTimer);
+      clearInterval(state.presenceTickTimer);
+      clearTimeout(state.idleTimer);
+      state.password = ''; state.userId = ''; state.role = ''; state.activeChatWith = '';
+      lastServerMessages = [];
+      document.getElementById('app').classList.add('hidden');
+      document.getElementById('loginBox').classList.remove('hidden');
+      document.getElementById('loginPass').value = '';
+      document.getElementById('loginError').textContent = 'Session locked.';
+      generateCaptcha();
+    }
+
+    function tickSvg(isRead) {
+      const single = '<svg class="icon" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+      return isRead
+        ? `<span class="ticks read" title="Read">${single}<span style="margin-left:-7px;">${single}</span></span>`
+        : `<span class="ticks" title="Sent">${single}</span>`;
+    }
+
+    function setBanner(msg) {
+      const el = document.getElementById('apiBanner');
+      el.classList.toggle('hidden', !msg);
+      el.textContent = msg || '';
+    }
+
+    function playChime() {
+      if (state.muted) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.value = 660;
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.18);
+      } catch (_) {}
+    }
+
+    function updateMuteUI() {
+      const btn = document.getElementById('muteBtn');
+      const label = document.getElementById('muteLabel');
+      const icon = document.getElementById('muteIcon');
+      btn.classList.toggle('muted', state.muted);
+      label.textContent = state.muted ? 'Muted' : 'On';
+      icon.innerHTML = state.muted
+        ? '<path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/>'
+        : '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>';
+    }
+
+    function toggleMute() {
+      state.muted = !state.muted;
+      localStorage.setItem('sc_muted', state.muted ? '1' : '0');
+      updateMuteUI();
+    }
+
+    async function api(payload) {
+      if (!API_URL || API_URL.includes('YOUR_GOOGLE_APPS_SCRIPT_URL_HERE')) {
+        return { success: false, error: 'Set API_URL to your deployed Apps Script Web App URL.' };
+      }
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
+          body: JSON.stringify(payload)
+        });
+        return JSON.parse(await res.text());
+      } catch (_) {
+        return { success: false, error: 'Network or invalid JSON response from Apps Script.' };
+      }
+    }
+
+    async function sendHeartbeat(force = false) {
+      if (!state.userId) return;
+      const now = Date.now();
+      if (!force && now - state.lastHeartbeatSent < 45000) return;
+      state.lastHeartbeatSent = now;
+      await api({ action: 'heartbeat', userId: state.userId, password: state.password, lastSeen: new Date().toISOString() });
+    }
+
+    function onDraftInput() {
+      resetIdleTimer();
+      if (!state.activeChatWith) return;
+      const now = Date.now();
+      if (now - state.lastTypingSent > 2500) {
+        state.lastTypingSent = now;
+        api({ action: 'setTyping', userId: state.userId, password: state.password, target: state.activeChatWith, isTyping: true });
+      }
+      clearTimeout(state.typingTimer);
+      state.typingTimer = setTimeout(() => {
+        api({ action: 'setTyping', userId: state.userId, password: state.password, target: state.activeChatWith, isTyping: false });
+      }, 3000);
+    }
+
+    async function pollTyping() {
+      if (!state.activeChatWith) return;
+      const data = await api({ action: 'getTyping', userId: state.userId, password: state.password, chatWith: state.activeChatWith });
+      const row = document.getElementById('typingRow');
+      if (data.success) {
+        if (data.typing) {
+          document.getElementById('typingLabel').textContent = `${state.activeChatWith} is typing…`;
+          row.classList.remove('hidden');
+        } else {
+          row.classList.add('hidden');
+        }
+        if (data.lastSeen && state.role !== 'admin') {
+          state.adminPresence.lastSeen = data.lastSeen;
+        }
+        updateHeaderPresence();
+      }
+    }
+
+    async function login() {
+      if (document.getElementById('hpWebsite')?.value) return;
+      const btn = document.getElementById('loginBtn');
+      const userId = document.getElementById('loginId').value.trim();
+      const password = document.getElementById('loginPass').value;
+      const rawCaptcha = (document.getElementById('captchaInput').value || '').trim();
+      const errEl = document.getElementById('loginError');
+
+      const lock = getLockState(userId);
+      if (lock.until && Date.now() < lock.until) {
+        errEl.textContent = `Too many attempts. Try again in ${Math.ceil((lock.until - Date.now()) / 1000)}s.`;
+        return;
+      }
+
+      const parsedCaptcha = /^-?\d+$/.test(rawCaptcha) ? parseInt(rawCaptcha, 10) : NaN;
+      if (Number.isNaN(parsedCaptcha) || parsedCaptcha !== state.captchaAnswer) {
+        errEl.textContent = 'Incorrect CAPTCHA answer.';
+        generateCaptcha();
+        return;
+      }
+
+      errEl.textContent = 'Signing in…';
+      btn.disabled = true;
+      const data = await api({ action: 'login', userId, password });
+      btn.disabled = false;
+
+      if (!data.success) {
+        recordFail(userId);
+        errEl.textContent = data.error || 'Login failed.';
+        generateCaptcha();
+        return;
+      }
+
+      clearLock(userId);
+      state.userId = data.userId; state.password = password; state.role = data.role; state.adminId = data.adminId;
+
+      document.getElementById('loginBox').classList.add('hidden');
+      document.getElementById('app').classList.remove('hidden');
+      document.getElementById('currentUserLabel').textContent = state.userId;
+      document.getElementById('roleText').textContent = state.role === 'admin' ? 'Administrator' : 'Member';
+      updateMuteUI();
+      resetIdleTimer();
+      sendHeartbeat(true);
+
+      if (state.role === 'admin') {
+        document.getElementById('adminPanel').classList.remove('hidden');
+        document.getElementById('searchWrap').classList.remove('hidden');
+        openDrawer();
+        loadUsers();
+      } else {
+        state.activeChatWith = state.adminId;
+        state.adminPresence.lastSeen = data.adminLastSeen || new Date().toISOString();
+        closeDrawer();
+        renderMemberSidebar();
+        document.getElementById('chatHeader').textContent = 'Admin';
+        updateHeaderPresence();
+        loadMessages();
+      }
+
+      state.pollTimer = setInterval(() => {
+        if (state.activeChatWith) { loadMessages(); pollTyping(); }
+        if (state.role === 'admin') loadUsers(true);
+        sendHeartbeat(false);
+      }, 3000);
+
+      state.presenceTickTimer = setInterval(() => {
+        if (state.role === 'admin') renderUsers();
+        else renderMemberSidebar();
+        updateHeaderPresence();
+      }, 15000);
+    }
+
+    function renderMemberSidebar() {
+      const p = getPresenceInfo(state.adminPresence.lastSeen);
+      document.getElementById('userList').innerHTML = `
+        <div class="thread-row active">
+          <div class="thread-main">
+            <div class="avatar-wrap">
+              <span class="avatar">${initials(state.adminId)}</span>
+              <span class="avatar-dot ${p.level}" title="${escapeHtml(p.title)}"></span>
+            </div>
+            <div class="thread-text">
+              <div class="thread-name">Admin (${escapeHtml(state.adminId)})</div>
+              <div class="thread-sub"><span class="presence-text ${p.level}">${escapeHtml(p.label)}</span></div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function logout() { clearInterval(state.pollTimer); clearInterval(state.presenceTickTimer); clearTimeout(state.idleTimer); location.reload(); }
+
+    async function createUser() {
+      const btn = document.getElementById('createUserBtn');
+      const newUserId = document.getElementById('newUserId').value.trim();
+      const newPass = document.getElementById('newUserPass').value.trim();
+      const msgEl = document.getElementById('createMsg');
+      msgEl.className = 'form-status';
+      if (!newUserId || !newPass) { msgEl.classList.add('err'); msgEl.textContent = 'Enter both User ID and password.'; return; }
+
+      btn.disabled = true;
+      const data = await api({ action: 'createUser', adminId: state.userId, adminPass: state.password, newUserId, newPass });
+      btn.disabled = false;
+
+      if (data.success) {
+        msgEl.classList.add('ok'); msgEl.textContent = `Account created for ${newUserId}.`;
+        document.getElementById('newUserId').value = ''; document.getElementById('newUserPass').value = '';
+        loadUsers();
+      } else { msgEl.classList.add('err'); msgEl.textContent = data.error; }
+    }
+
+    function openPwModal(targetUserId) {
+      state.pwTargetUser = targetUserId;
+      document.getElementById('pwModalSub').textContent = `Set a new password for ${targetUserId}.`;
+      document.getElementById('pwModalInput').value = '';
+      document.getElementById('pwModalErr').textContent = '';
+      document.getElementById('pwModal').classList.remove('hidden');
+      document.getElementById('pwModalInput').focus();
+    }
+    function closePwModal() { state.pwTargetUser = ''; document.getElementById('pwModal').classList.add('hidden'); }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePwModal(); });
+
+    async function submitPasswordChange() {
+      const newPass = document.getElementById('pwModalInput').value.trim();
+      if (!newPass) return;
+      const data = await api({ action: 'changePassword', adminId: state.userId, adminPass: state.password, targetUserId: state.pwTargetUser, newPass });
+      if (!data.success) { document.getElementById('pwModalErr').textContent = data.error; return; }
+      closePwModal(); setBanner('');
+    }
+
+    async function deleteUserAccount(targetUserId) {
+      if (!confirm(`Delete "${targetUserId}" and all their messages?`)) return;
+      const data = await api({ action: 'deleteUser', adminId: state.userId, adminPass: state.password, targetUserId });
+      if (!data.success) { setBanner(data.error); return; }
+      if (state.activeChatWith === targetUserId) {
+        state.activeChatWith = ''; lastServerMessages = [];
+        document.getElementById('chatHeader').textContent = 'Select a conversation';
+        document.getElementById('chatStatus').textContent = '';
+        document.getElementById('messages').innerHTML = '';
+      }
+      loadUsers();
+    }
+
+    document.getElementById('userList').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      const row = e.target.closest('.thread-row[data-user]');
+      if (!row) return;
+      const userId = row.dataset.user;
+      if (btn) {
+        e.stopPropagation();
+        if (btn.dataset.action === 'pw') openPwModal(userId);
+        if (btn.dataset.action === 'del') deleteUserAccount(userId);
+        return;
+      }
+      selectUser(userId);
+      closeDrawer();
+    });
+
+    function renderUsers() {
+      const q = (document.getElementById('userSearch')?.value || '').trim().toLowerCase();
+      const listEl = document.getElementById('userList');
+      const filtered = state.usersCache.filter((u) => u.id.toLowerCase().includes(q));
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="empty-list">${q ? 'No matching users.' : 'No user accounts yet. Create one above.'}</div>`;
+        return;
+      }
+      listEl.innerHTML = filtered.map((u) => {
+        const isActive = state.activeChatWith === u.id;
+        const isPending = u.pending > 0;
+        const lastSeen = u.lastSeen || u.lastActive || u.lastTime || '';
+        const p = getPresenceInfo(lastSeen);
+        const subText = isPending
+          ? `${u.pending} pending · ${p.short}`
+          : p.label;
+
+        return `
+          <div class="thread-row ${isActive ? 'active' : ''} ${isPending ? 'pending' : ''}" data-user="${escapeHtml(u.id)}">
+            <div class="thread-main">
+              <div class="avatar-wrap">
+                <span class="avatar">${initials(u.id)}</span>
+                <span class="avatar-dot ${p.level}" title="${escapeHtml(p.title)}"></span>
+              </div>
+              <div class="thread-text">
+                <div class="thread-name">${escapeHtml(u.id)}</div>
+                <div class="thread-sub">
+                  <span class="presence-text ${p.level}">${escapeHtml(subText)}</span>
+                </div>
+              </div>
+              ${isPending ? `<span class="badge">${u.pending}</span>` : ''}
+            </div>
+            <div class="thread-actions">
+              <button class="icon-btn" type="button" data-action="pw" title="Change password">
+                <svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+              </button>
+              <button class="icon-btn danger" type="button" data-action="del" title="Delete user">
+                <svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function loadUsers(silent = false) {
+      if (state.busyUsers) return;
+      state.busyUsers = true;
+      const data = await api({ action: 'getUsers', adminId: state.userId, adminPass: state.password });
+      state.busyUsers = false;
+      if (!data.success) {
+        setBanner(data.error);
+        document.getElementById('userList').innerHTML = `<div class="empty-list" style="color:var(--danger);">${escapeHtml(data.error)}</div>`;
+        return;
+      }
+      setBanner('');
+      let totalPending = 0, shouldChime = false;
+      state.usersCache = (data.users || []).map((u) => {
+        const lastSeen = state.seenByUser[u.id] || '';
+        const tsList = Array.isArray(u.fromUserTimestamps) ? u.fromUserTimestamps : [];
+        const pendingCount = tsList.filter((t) => t > lastSeen).length;
+        if (state.activeChatWith === u.id && tsList.length) {
+          state.seenByUser[u.id] = tsList[tsList.length - 1];
+          sessionStorage.setItem('sc_seen', JSON.stringify(state.seenByUser));
+        }
+        const effectivePending = state.activeChatWith === u.id ? 0 : pendingCount;
+        if (silent && effectivePending > (state.lastPendingByUser[u.id] || 0)) shouldChime = true;
+        state.lastPendingByUser[u.id] = effectivePending;
+        totalPending += effectivePending;
+        const latestMsgTs = tsList.length ? tsList[tsList.length - 1] : '';
+        const resolvedLastSeen = u.lastSeen || u.lastActive || latestMsgTs || u.lastTime || '';
+        return { ...u, lastSeen: resolvedLastSeen, pending: effectivePending };
+      }).sort((a, b) => (b.pending - a.pending) || String(b.lastSeen || '').localeCompare(String(a.lastSeen || '')));
+      if (shouldChime) playChime();
+      document.getElementById('pendingSummary').textContent = totalPending ? `${totalPending} pending` : '';
+      renderUsers();
+      updateHeaderPresence();
+      if (!state.activeChatWith && !silent && state.usersCache.length && window.innerWidth > 820) {
+        selectUser(state.usersCache[0].id);
+      }
+    }
+
+    function selectUser(u) {
+      state.activeChatWith = u; state.lastPendingByUser[u] = 0;
+      state.seenByUser[u] = new Date().toISOString();
+      sessionStorage.setItem('sc_seen', JSON.stringify(state.seenByUser));
+      lastMarkedReadChat = ''; lastMarkedReadCount = 0;
+      document.getElementById('chatHeader').textContent = u;
+      updateHeaderPresence();
+      loadUsers(true); loadMessages(); pollTyping();
+    }
+
+    function handleScroll() {
+      const box = document.getElementById('messages');
+      document.getElementById('jumpBtn').classList.toggle('hidden', box.scrollHeight - box.scrollTop <= box.clientHeight + 90);
+    }
+    function scrollToBottom() {
+      const box = document.getElementById('messages');
+      box.scrollTop = box.scrollHeight;
+      document.getElementById('jumpBtn').classList.add('hidden');
+    }
+
+    async function sendMessage() {
+      resetIdleTimer();
+      const input = document.getElementById('msgInput');
+      const btn = document.getElementById('sendBtn');
+      const message = input.value.trim();
+      if (!message || !state.activeChatWith) return;
+
+      const tempId = `tmp_${Date.now()}`;
+      state.pendingMessages.push({ id: tempId, timestamp: new Date().toISOString(), sender: state.userId, message, sending: true });
+      input.value = ''; autoGrowInput(); renderMessages(true);
+
+      btn.disabled = true;
+      const data = await api({ action: 'sendMessage', sender: state.userId, password: state.password, receiver: state.activeChatWith, message });
+      btn.disabled = false;
+
+      state.pendingMessages = state.pendingMessages.filter((m) => m.id !== tempId);
+      if (!data.success) { input.value = message; autoGrowInput(); setBanner(data.error || 'Failed to send message.'); renderMessages(false); return; }
+      setBanner(''); loadMessages();
+    }
+
+    function renderMessages(forceScroll = false) {
+      const msgBox = document.getElementById('messages');
+      const atBottom = forceScroll || (msgBox.scrollHeight - msgBox.scrollTop <= msgBox.clientHeight + 70);
+      const combined = [...lastServerMessages, ...state.pendingMessages];
+      if (!combined.length) {
+        msgBox.innerHTML = `<div class="empty-thread"><svg class="icon" style="width:24px;height:24px;color:var(--accent);" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><div>No messages yet. Start the private conversation below.</div></div>`;
+        return;
+      }
+      msgBox.innerHTML = combined.map((m) => {
+        const isMine = m.sender === state.userId;
+        const key = m.id || `${m.timestamp}|${m.sender}|${m.message}`;
+        const parsed = new Date(m.timestamp);
+        const time = Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const isBlink = blinkingKeys.has(key);
+        const statusHtml = m.sending ? 'Sending…' : (isMine ? `${time} ${tickSvg(Boolean(m.readAt))}` : time);
+        return `<div class="bubble ${isMine ? 'mine' : 'theirs'} ${m.sending ? 'sending' : ''} ${isBlink ? 'blink' : ''}">${escapeHtml(m.message)}<span class="meta">${statusHtml}</span></div>`;
+      }).join('');
+      if (atBottom) scrollToBottom();
+    }
+
+    async function loadMessages() {
+      if (state.busyMessages || !state.activeChatWith) return;
+      state.busyMessages = true;
+      const data = await api({ action: 'getMessages', userId: state.userId, password: state.password, chatWith: state.activeChatWith });
+      state.busyMessages = false;
+      if (!data.success) { setBanner(data.error); return; }
+      setBanner('');
+
+      const incoming = data.messages || [];
+      const hadPreviousLoad = lastServerMessages.length > 0 || seenMsgKeys.size > 0;
+      incoming.forEach((m) => {
+        const key = `${m.timestamp}|${m.sender}|${m.message}`;
+        if (!seenMsgKeys.has(key)) {
+          seenMsgKeys.add(key);
+          if (hadPreviousLoad && m.sender !== state.userId) {
+            blinkingKeys.add(key);
+            setTimeout(() => { blinkingKeys.delete(key); renderMessages(false); }, 2200);
+          }
+        }
+      });
+      lastServerMessages = incoming;
+
+      const unreadFromOther = incoming.filter((m) => m.sender !== state.userId && !m.readAt).length;
+      if (unreadFromOther > 0 && (lastMarkedReadChat !== state.activeChatWith || lastMarkedReadCount !== unreadFromOther)) {
+        lastMarkedReadChat = state.activeChatWith; lastMarkedReadCount = unreadFromOther;
+        api({ action: 'markRead', userId: state.userId, password: state.password, chatWith: state.activeChatWith });
+      }
+      if (lastServerMessages.length && state.role === 'admin') {
+        const last = lastServerMessages[lastServerMessages.length - 1];
+        if (last.sender === state.activeChatWith) {
+          state.seenByUser[state.activeChatWith] = last.timestamp;
+          sessionStorage.setItem('sc_seen', JSON.stringify(state.seenByUser));
+        }
+      }
+      renderMessages(false);
+    }
+
+    generateCaptcha();
+  </script>
+</body>
+</html>
